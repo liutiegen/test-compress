@@ -24,6 +24,8 @@ from common.config import (DEGRADATION_BUDGET_PP, EVAL_TASKS,  # noqa: E402
 from common.io_utils import log, write_json
 
 # label -> relative path of the record file
+# Paths are relative to the /output mount and match what the stage-1.3 jobs
+# write (MODE=deploy with OUT_DIR=/output/stage1_3/deploy/<label>).
 SOURCES = {
     "baseline (fp bf16)": f"{STAGE3_DIR}/deploy/baseline/deploy_metrics.json",
     "quantised (winner)": f"{STAGE3_DIR}/deploy/quantised/deploy_metrics.json",
@@ -31,9 +33,30 @@ SOURCES = {
 }
 
 
+
 def primary(rec: dict, task: str):
     res = (rec.get("results") or {}).get(task) or {}
     return res.get("primary_value")
+
+
+def _stage11_table(root: Path) -> dict:
+    """Per-variant stage-1.1 numbers, read straight off the OSS layout."""
+    out = {}
+    stage = root / STAGE1_DIR
+    if not stage.is_dir():
+        return out
+    for d in sorted(stage.iterdir()):
+        rec = d / "eval_metrics.json"
+        if not rec.exists():
+            continue
+        try:
+            data = json.loads(rec.read_text())
+        except json.JSONDecodeError:
+            continue
+        if data.get("status") != "ok":
+            continue
+        out[d.name] = {t: primary(data, t) for t in EVAL_TASKS}
+    return out
 
 
 def calibre(rec: dict) -> dict:
@@ -110,6 +133,7 @@ def main() -> int:
         "rows": rows,
         "deltas_vs_baseline_pp": deltas,
         "missing": missing,
+        "stage1_1_inprocess": _stage11_table(root),
         "selection": {
             "winner": (selection or {}).get("winner", {}).get("experiment"),
             "holders": (selection or {}).get("holders"),
