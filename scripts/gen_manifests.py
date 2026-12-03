@@ -286,14 +286,14 @@ metadata:
                      "OUT_DIR": f"/output/{STAGE1_DIR}/baseline",
                      "LIMIT": args.limit},
                     gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
-                    node_selector={"tc-role": "gpu"}))
+                    node_selector={"aliyun.accelerator/nvidia_count": "1"}))
     for mid, algo, scheme, targets in e:
         body.append(job(f"tc-q-{mid.replace('_', '-')}-{tag}", "quantize",
                         {"MATRIX_ID": mid,
                          "OUT_DIR": f"/output/{STAGE1_DIR}/{mid}",
                          "OUT_BASE": f"/output/{STAGE1_DIR}"},
                         gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
-                        node_selector={"tc-role": "gpu"}))
+                        node_selector={"aliyun.accelerator/nvidia_count": "1"}))
     # per-variant evaluation, same calibre as the baseline job above
     for mid, *_ in e:
         body.append(job(f"tc-eval-{mid.replace('_', '-')}-{tag}", "eval",
@@ -302,7 +302,7 @@ metadata:
                          "OUT_DIR": f"/output/{STAGE1_DIR}/{mid}",
                          "LIMIT": args.limit},
                         gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
-                        node_selector={"tc-role": "gpu"}))
+                        node_selector={"aliyun.accelerator/nvidia_count": "1"}))
     body.append(job(f"tc-select-{tag}", "select",
                     {"STAGE_DIR": f"/output/{STAGE1_DIR}"},
                     gpu=0, cpu="1", mem="2Gi", need_bench=False, image=img,
@@ -319,7 +319,7 @@ metadata:
         {"OUT_DIR": f"/output/{STAGE2_DIR}",
          "MATRIX_ID": ""},       # filled from best_scheme.json by the run step
         gpu=1, cpu="12", mem="48Gi", image=img, stage="1-2",
-        node_selector={"tc-role": "gpu"})
+        node_selector={"aliyun.accelerator/nvidia_count": "1"})
 
     # ------------------------------- stage 1.3: deploy + compare
     files["pv_stage_1_3.yaml"] = stage_volumes("1-3")
@@ -341,7 +341,7 @@ metadata:
                        "OUT_DIR": f"/output/{STAGE3_DIR}/deploy/{label}",
                        "LIMIT": args.limit},
                       gpu=1, cpu="8", mem="32Gi", image=img, stage="1-3",
-                      node_selector={"tc-role": "gpu"}))
+                      node_selector={"aliyun.accelerator/nvidia_count": "1"}))
     d3.append(job(f"tc-compare-{tag}", "compare",
                   {"OUTPUT_ROOT": "/output"},
                   gpu=0, cpu="1", mem="2Gi", need_bench=False, image=img,
@@ -361,7 +361,7 @@ metadata:
                           "OUT_DIR": f"/output/{STAGE1_DIR}/{mid}",
                           "OUT_BASE": f"/output/{STAGE1_DIR}"},
                          gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
-                         node_selector={"tc-role": "gpu"}))
+                         node_selector={"aliyun.accelerator/nvidia_count": "1"}))
     print(f"wrote {len(EXPERIMENT_IDS)} per-variant job manifests")
     return 0
 

@@ -27,6 +27,7 @@ ROOT = Path("/workspace/src")
 sys.path.insert(0, str(ROOT))
 
 MODES = {
+    "preflight": ("preflight.py", {}),
     "quantize": ("quantize/quantize.py", {}),
     "eval": ("evaluate/evaluate.py", {}),
     "select": ("evaluate/select_best.py", {}),
