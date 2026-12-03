@@ -71,16 +71,18 @@ LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj",
 SFT_MAX_SEQ_LEN = 1024
 SFT_MAX_SAMPLES = 4000         # keeps one A10 under ~15 min of optimisation
 SFT_EPOCHS = 1.0
-# 1e-4 diverged on the dequantised int8 base: loss 1.8 -> 8.5 and entropy 6.5
-# (near-uniform) within 0.2 epoch, on a model that scores fine at loss ~2 on the
-# same text before any update. LoRA on a quantisation-error-carrying base has a
-# much smaller stable basin than on an fp base, so the first attempt's lr was too
-# aggressive. 2e-5 is the conservative LoRA range and keeps grad_norm well under
-# the clip threshold at this batch size.
+# Measured, not guessed: on the dequantised int8 base at lr=1e-4 one batch moves
+# loss 1.31 -> 0.85 in 3 steps with grad_norm ~5, and the full run diverged to
+# loss 8.5 / entropy 6.5 within 0.2 epoch. The gradient_checkpointing probe gave
+# bit-identical trajectories with and without it, so that was not the cause; the
+# step size was. 2e-5 keeps the same direction at a fifth of the distance.
 SFT_LR = 2e-5
 SFT_BATCH = 2
 SFT_GRAD_ACCUM = 8
-SFT_MAX_GRAD_NORM = 0.3        # clip below the 3-4 norms observed when it diverged
+# 0.3 was tried first and is wrong: the observed healthy norm is ~5, so clipping
+# to 0.3 rescales every step by ~16x and destroys the update direction. Set the
+# clip above the observed range and let lr control the step size.
+SFT_MAX_GRAD_NORM = 5.0
 
 # ---------------------------------------------------------------- image
 ACR_REGISTRY = "test-acr-business-registry.cn-shanghai.cr.aliyuncs.com"
