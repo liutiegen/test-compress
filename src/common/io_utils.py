@@ -137,7 +137,11 @@ def env_defaults() -> None:
     os.environ.setdefault("HF_HUB_OFFLINE", "1")
     os.environ.setdefault("HF_DATASETS_OFFLINE", "1")
     os.environ.setdefault("TRANSFORMERS_OFFLINE", "1")
-    os.environ.setdefault("HF_DATASETS_CACHE", "/bench_cache")
+    # The lm-eval task datasets come from /bench_cache (read-only). Anything
+    # this pipeline builds itself (the ultrachat parquet loader) needs a
+    # writable cache, so the default points at /tmp and callers that want the
+    # benchmark cache point HF_DATASETS_CACHE there explicitly.
+    os.environ.setdefault("HF_DATASETS_CACHE", "/tmp/hf/datasets")
     os.environ.setdefault("HF_HOME", "/tmp/hf")
     os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
     os.environ.setdefault("PYTHONUNBUFFERED", "1")

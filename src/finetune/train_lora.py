@@ -78,6 +78,9 @@ def load_sft_dataset(tokenizer, max_samples: int):
     the rendered template provides; the plain "text" field would train on the
     user turns too and inflate the token accuracy without teaching anything.
     """
+    # see quantize.py: the parquet builder needs a writable datasets cache
+    os.environ["HF_DATASETS_CACHE"] = "/tmp/hf/datasets"
+    Path(os.environ["HF_DATASETS_CACHE"]).mkdir(parents=True, exist_ok=True)
     from datasets import load_dataset
 
     files = sorted(str(p) for p in Path(DATASET_DIR).glob("train_sft-*.parquet"))

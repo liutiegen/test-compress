@@ -161,6 +161,8 @@ def main() -> int:
         cfg_text = (Path(model_path) / "config.json").read_text()
         payload["has_quantization_config"] = "quantization_config" in cfg_text
 
+        # lm-eval reads its pre-downloaded task datasets from the read-only
+        # bench mount; it only reads them, so read-only is fine here.
         extra_env = {
             "HF_HOME": "/tmp/hf",
             "HF_DATASETS_CACHE": "/bench_cache",

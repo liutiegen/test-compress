@@ -56,6 +56,13 @@ def load_calibration_dataset(tokenizer):
     Reading the local parquet rather than load_dataset("HuggingFaceH4/ultrachat_200k")
     is required: the pod has no egress and the dataset is already in /data.
     """
+    # The parquet builder still creates a lock file in HF_DATASETS_CACHE even
+    # though it reads local files, so that cache must be writable. /bench_cache
+    # is mounted read-only (it holds the lm-eval dataset cache); /tmp/hf is a
+    # writable emptyDir. env_defaults() sets this, but being explicit here keeps
+    # the requirement local to the code that has it.
+    os.environ["HF_DATASETS_CACHE"] = "/tmp/hf/datasets"
+    Path(os.environ["HF_DATASETS_CACHE"]).mkdir(parents=True, exist_ok=True)
     from datasets import load_dataset
 
     files = sorted(str(p) for p in Path(DATASET_DIR).glob("train_sft-*.parquet"))
