@@ -38,6 +38,7 @@ from common.config import (EVAL_FEWSHOT, EVAL_MAX_MODEL_LEN, EVAL_SEED,  # noqa:
                           EVAL_TASKS)
 from common.io_utils import (env_defaults, fail, log, require_cuda,  # noqa: E402
                             stage_dir, write_json)
+from evaluate.evaluate import prepare_dataset_cache  # noqa: E402
 
 
 def free_port() -> int:
@@ -205,7 +206,11 @@ def main() -> int:
             with open(tdir / "lm_eval.stdout.log", "w") as fo, \
                     open(tdir / "lm_eval.stderr.log", "w") as fe:
                 rc = subprocess.run(cmd, stdout=fo, stderr=fe,
-                                    env={**os.environ}, cwd="/workspace").returncode
+                                    env={**os.environ, "HF_DATASETS_CACHE":
+                                         prepare_dataset_cache(),
+                                         "HF_HOME": "/tmp/hf",
+                                         "TOKENIZERS_PARALLELISM": "false"},
+                                    cwd="/workspace").returncode
             rf = sorted(tdir.rglob("results_*.json"))
             if rc != 0 or not rf:
                 raise RuntimeError(f"lm_eval {task} over HTTP failed rc={rc}")

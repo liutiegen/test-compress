@@ -254,6 +254,9 @@ def main() -> int:
     # VPC endpoint linked to this cluster's VPC, and the public domain pulls the
     # same 10 GB over the internet (measured: ~8 min per fresh node).
     ap.add_argument("--image", default=IMAGE_VPC)
+    # The tag must be unique per build. A reused tag plus a node that already
+    # has the old layers is an ImagePullBackOff-free, silent stale-code run:
+    # IfNotPresent keeps the old image and the pod fails on the old bug.
     ap.add_argument("--tag", default="v1")
     ap.add_argument("--limit", type=int, default=0,
                     help="lm-eval --limit; 0 means full splits")

@@ -67,6 +67,33 @@ def run_lm_eval(backend: str, model_path: str, out_dir: Path, tasks: list[str],
     return proc.returncode
 
 
+def prepare_dataset_cache() -> str:
+    """Copy the shared lm-eval dataset cache into a writable location.
+
+    The benchmark mount is read-only by design (several pods read it
+    concurrently; one corrupting it would poison every later run). `datasets`
+    however insists on writing lock files into its cache directory, so the
+    cache has to be copied. It is small, and doing it once per pod is cheaper
+    than any attempt to make the shared mount writable.
+    """
+    import shutil
+
+    src = Path("/bench_cache")
+    dst = Path("/tmp/hf/ds_cache")
+    marker = dst / ".copied"
+    if not marker.exists():
+        dst.mkdir(parents=True, exist_ok=True)
+        if src.is_dir():
+            for item in src.iterdir():
+                if item.is_dir():
+                    shutil.copytree(item, dst / item.name, dirs_exist_ok=True)
+                else:
+                    shutil.copy2(item, dst / item.name)
+        marker.write_text("ok")
+        log(f"copied dataset cache {src} -> {dst}")
+    return str(dst)
+
+
 def find_result_file(out_dir: Path) -> Path | None:
     cands = sorted(out_dir.rglob("results_*.json"))
     return cands[-1] if cands else None
@@ -161,11 +188,15 @@ def main() -> int:
         cfg_text = (Path(model_path) / "config.json").read_text()
         payload["has_quantization_config"] = "quantization_config" in cfg_text
 
-        # lm-eval reads its pre-downloaded task datasets from the read-only
-        # bench mount; it only reads them, so read-only is fine here.
+        # lm-eval's dataset cache must be writable: `datasets` creates a
+        # FileLock *and* a builder cache entry next to the arrow files even when
+        # it is only reading them, so a read-only mount fails with EROFS before
+        # any inference happens. Copy the cache once per pod (it is ~10 MB) into
+        # a writable emptyDir and point HF at that.
+        cache_dir = prepare_dataset_cache()
         extra_env = {
             "HF_HOME": "/tmp/hf",
-            "HF_DATASETS_CACHE": "/bench_cache",
+            "HF_DATASETS_CACHE": cache_dir,
             "HF_DATASETS_OFFLINE": "1",
             "HF_HUB_OFFLINE": "1",
             "TRANSFORMERS_OFFLINE": "1",
