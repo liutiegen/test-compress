@@ -40,7 +40,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from common.config import (CALIB_MAX_SEQ_LEN, CALIB_SAMPLES, CALIB_SPLIT,  # noqa: E402
                           DATASET_DIR, EXPERIMENTS, LORA_ALPHA, LORA_DROPOUT,
                           LORA_R, LORA_TARGETS, PINNED, SFT_BATCH, SFT_EPOCHS,
-                          SFT_GRAD_ACCUM, SFT_LR, SFT_MAX_SAMPLES, SFT_MAX_SEQ_LEN)
+                          SFT_GRAD_ACCUM, SFT_LR, SFT_MAX_GRAD_NORM,
+                          SFT_MAX_SAMPLES, SFT_MAX_SEQ_LEN)
 from common.io_utils import (env_defaults, fail, log, publish, require_cuda,  # noqa: E402
                             stage_dir, write_json)
 
@@ -169,6 +170,7 @@ def main() -> int:
             gradient_accumulation_steps=SFT_GRAD_ACCUM,
             learning_rate=args.lr,
             lr_scheduler_type="cosine",
+            max_grad_norm=SFT_MAX_GRAD_NORM,
             warmup_steps=warmup_steps,
             logging_steps=10,
             save_strategy="no",
@@ -198,6 +200,21 @@ def main() -> int:
         # merge adapters into the dequantised base -> a dense bf16 model
         merged = trainer.model.merge_and_unload()
         merged.eval()
+
+        # llm-compressor's save wrapper re-reads `recipe.yaml` from
+        # `model.name_or_path` and merges it into the one it writes. The source
+        # checkpoint's recipe was dumped by PyYAML with `!!python/tuple` tags,
+        # which llm-compressor's own loader cannot parse -- so save_pretrained
+        # raised ValueError after 16 minutes of training had already succeeded.
+        # Point name_or_path at a directory with no recipe instead of trying to
+        # make that YAML round-trip.
+        clean_dir = Path(LOCAL_OUT) / "no_recipe"
+        clean_dir.mkdir(parents=True, exist_ok=True)
+        merged.name_or_path = str(clean_dir)
+        stale = clean_dir / "recipe.yaml"
+        if stale.exists():
+            stale.unlink()
+        log(f"cleared inherited recipe path -> {clean_dir}")
 
         # The dequantised model still carries the source checkpoint's
         # quantization_config. Left in place it makes the saved bf16 file look

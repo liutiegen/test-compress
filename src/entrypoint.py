@@ -32,6 +32,7 @@ MODES = {
     "eval": ("evaluate/evaluate.py", {}),
     "select": ("evaluate/select_best.py", {}),
     "finetune": ("finetune/train_lora.py", {}),
+    "diagnose": ("finetune/diagnose.py", {}),
     "deploy": ("deploy/serve_and_eval.py", {}),
     "compare": ("evaluate/compare.py", {}),
     "synth": ("k8s_gen.py", {}),

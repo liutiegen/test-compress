@@ -71,9 +71,16 @@ LORA_TARGETS = ["q_proj", "k_proj", "v_proj", "o_proj",
 SFT_MAX_SEQ_LEN = 1024
 SFT_MAX_SAMPLES = 4000         # keeps one A10 under ~15 min of optimisation
 SFT_EPOCHS = 1.0
-SFT_LR = 1e-4
+# 1e-4 diverged on the dequantised int8 base: loss 1.8 -> 8.5 and entropy 6.5
+# (near-uniform) within 0.2 epoch, on a model that scores fine at loss ~2 on the
+# same text before any update. LoRA on a quantisation-error-carrying base has a
+# much smaller stable basin than on an fp base, so the first attempt's lr was too
+# aggressive. 2e-5 is the conservative LoRA range and keeps grad_norm well under
+# the clip threshold at this batch size.
+SFT_LR = 2e-5
 SFT_BATCH = 2
 SFT_GRAD_ACCUM = 8
+SFT_MAX_GRAD_NORM = 0.3        # clip below the 3-4 norms observed when it diverged
 
 # ---------------------------------------------------------------- image
 ACR_REGISTRY = "test-acr-business-registry.cn-shanghai.cr.aliyuncs.com"
