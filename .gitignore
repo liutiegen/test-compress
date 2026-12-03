@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+logs/*.log
+artifacts/*.json
+src/k8s/gen/*.yaml
+!src/k8s/gen/.gitkeep
