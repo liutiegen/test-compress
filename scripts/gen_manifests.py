@@ -358,6 +358,43 @@ metadata:
         (out / fname).write_text(text)
         print("wrote", out / fname)
 
+    # One manifest per variant and per eval, so the run step can apply and wait
+    # on them one at a time. A single multi-doc file cannot express "wait for
+    # baseline before scoring variants" without parsing it back apart.
+    (out / "job_eval_baseline.yaml").write_text(
+        HEADER + job(f"tc-eval-baseline-{tag}", "eval",
+                     {"MODEL_PATH": "/data/Qwen2.5-0.5B-Instruct",
+                      "LABEL": "baseline",
+                      "OUT_DIR": f"/output/{STAGE1_DIR}/baseline"},
+                     gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
+                     node_selector={"aliyun.accelerator/nvidia_count": "1"}))
+    for mid in EXPERIMENT_IDS:
+        (out / f"job_eval_{mid}.yaml").write_text(
+            HEADER + job(f"tc-eval-{mid.replace('_', '-')}-{tag}", "eval",
+                         {"MODEL_PATH": f"/output/{STAGE1_DIR}/{mid}/model",
+                          "LABEL": mid,
+                          "OUT_DIR": f"/output/{STAGE1_DIR}/{mid}"},
+                         gpu=1, cpu="8", mem="32Gi", image=img, stage="1-1",
+                         node_selector={"aliyun.accelerator/nvidia_count": "1"}))
+    (out / "job_compare.yaml").write_text(
+        HEADER + job(f"tc-compare-{tag}", "compare",
+                     {"OUTPUT_ROOT": "/output"},
+                     gpu=0, cpu="1", mem="2Gi", need_bench=False, image=img,
+                     stage="1-3", node_selector={"kubernetes.io/os": "linux"}))
+    (out / "job_select.yaml").write_text(
+        HEADER + job(f"tc-select-{tag}", "select",
+                     {"STAGE_DIR": f"/output/{STAGE1_DIR}"},
+                     gpu=0, cpu="1", mem="2Gi", need_bench=False, image=img,
+                     stage="1-1",
+                     node_selector={"kubernetes.io/os": "linux"}))
+    (out / "job_finetune.yaml").write_text(
+        HEADER + job(f"tc-finetune-{tag}", "finetune",
+                     {"OUT_DIR": f"/output/{STAGE2_DIR}",
+                      "QUANT_MODEL": "QUANT_MODEL_PLACEHOLDER",
+                      "MATRIX_ID": "MATRIX_ID_PLACEHOLDER"},
+                     gpu=1, cpu="12", mem="48Gi", image=img, stage="1-2",
+                     node_selector={"aliyun.accelerator/nvidia_count": "1"}))
+
     # also emit one manifest per variant for the run step, so a single
     # experiment can be re-run without touching the whole matrix
     for mid in EXPERIMENT_IDS:
