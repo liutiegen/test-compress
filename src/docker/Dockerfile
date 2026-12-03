@@ -52,6 +52,11 @@ RUN pip3 install --no-cache-dir -i ${PIP_INDEX} \
         "peft==0.22.0" \
         "trl==1.19.0" \
         "lm-eval==0.4.13" \
+        # lm-eval's API backends import these lazily; without them the
+        # local-completions model raises ModuleNotFoundError only at run time
+        "tenacity" \
+        "requests" \
+        "aiohttp" \
         "safetensors" \
         "hf_transfer"
 
@@ -95,12 +100,23 @@ checks = [("llmcompressor", "oneshot"),
           ("lm_eval", None),
           ("lm_eval.models.vllm_causallms", "VLLM"),
           ("lm_eval.models.huggingface", "HFLM"),
-          ("lm_eval.models.openai_completions", "LocalCompletionsAPI")]
+          ("lm_eval.models.openai_completions", "LocalCompletionsAPI"),
+          ("tenacity", None), ("aiohttp", None)]
 for mod, attr in checks:
     m = importlib.import_module(mod)
     if attr:
         getattr(m, attr)
     print("import ok:", mod, attr or "")
+
+# Importing a class does not run its __init__, and lm-eval's API backend checks
+# for tenacity/aiohttp *inside* __init__. A build-time import alone would have
+# passed while the cluster job failed, so the dependency check itself is run.
+from importlib.util import find_spec
+missing = [pkg for pkg in ("aiohttp", "tenacity", "requests")
+           if find_spec(pkg) is None]
+if missing:
+    raise SystemExit("lm-eval api backend missing: " + ", ".join(missing))
+print("lm-eval api deps present")
 PY
 
 COPY src/ /workspace/src/
