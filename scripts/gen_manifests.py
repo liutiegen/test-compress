@@ -332,11 +332,10 @@ metadata:
     files["pvc_stage_1_3.yaml"] = (
         HEADER + pvc("tc-input-1-3", True) + pvc("tc-output-1-3", False)
         + pvc("tc-bench-1-3", True))
-    d3 = [deployment(f"tc-serve-{tag}", "serve",
-                     {"MODEL_PATH": "/output/" + STAGE1_DIR +
-                                    "/PLACEHOLDER/model",
-                      "SERVED_NAME": "qa"},
-                     gpu=1, cpu="8", mem="32Gi", image=img, stage="1-3")]
+    # No long-running serving Deployment: each measure job starts its own vLLM
+    # and stops it in a finally block. A parked Deployment would hold the single
+    # GPU idle between measurements and block the next job from scheduling.
+    d3 = []
     for label, mpath in [
         ("baseline", "/data/Qwen2.5-0.5B-Instruct"),
         ("quantised", "/output/" + STAGE1_DIR + "/WINNER/model"),

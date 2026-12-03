@@ -152,6 +152,16 @@ def main() -> int:
             r=LORA_R, lora_alpha=LORA_ALPHA, lora_dropout=LORA_DROPOUT,
             bias="none", task_type="CAUSAL_LM", target_modules=LORA_TARGETS,
         )
+        # transformers 5.x removed `warmup_ratio` (only `warmup_steps` remains),
+        # so the 3% warmup is converted to steps once the epoch length is known.
+        steps_per_epoch = max(1, len(ds) // (SFT_BATCH * SFT_GRAD_ACCUM))
+        total_steps = max(1, int(steps_per_epoch * args.epochs))
+        warmup_steps = max(1, int(total_steps * 0.03))
+        payload["total_steps"] = total_steps
+        payload["warmup_steps"] = warmup_steps
+        log(f"schedule: {len(ds)} rows -> {steps_per_epoch} steps/epoch, "
+            f"{total_steps} total, {warmup_steps} warmup")
+
         sft_args = SFTConfig(
             output_dir=str(Path(LOCAL_OUT) / "trainer"),
             num_train_epochs=args.epochs,
@@ -159,7 +169,7 @@ def main() -> int:
             gradient_accumulation_steps=SFT_GRAD_ACCUM,
             learning_rate=args.lr,
             lr_scheduler_type="cosine",
-            warmup_ratio=0.03,
+            warmup_steps=warmup_steps,
             logging_steps=10,
             save_strategy="no",
             bf16=torch.cuda.is_bf16_supported(),
