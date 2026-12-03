@@ -136,7 +136,7 @@ def container(name: str, mode: str, env: dict, gpu: int, cpu: str, mem: str,
     limits = f"              nvidia.com/gpu: {gpu}\n" if gpu else ""
     return f"""        - name: {name}
           image: {image or IMAGE}
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           env:
 {env_lines}
           resources:
@@ -219,7 +219,7 @@ spec:
       containers:
         - name: server
           image: {image or IMAGE}
-          imagePullPolicy: IfNotPresent
+          imagePullPolicy: Always
           command: ["python3", "/workspace/src/entrypoint.py"]
           env:
             - name: MODE

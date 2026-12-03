@@ -122,6 +122,32 @@ def main() -> int:
 
     # A healthy run keeps loss flat or decreasing. A run where it climbs while
     # the base loss was fine points at lr/precision; a bad base loss points at data.
+    # 6) gradient_checkpointing re-runs the forward pass a second time to
+    #    reconstruct activations. On a compressed-tensors model whose weights were
+    #    dequantised at load, that second pass is the known-fragile path: the
+    #    quantisation wrapper can observe an already-dequantised activation.
+    #    Compare one step with and without it, same batch, same lr.
+    gc_probe = {}
+    for gc in (False, True):
+        m = AutoModelForCausalLM.from_pretrained(src, dtype=torch.bfloat16,
+                                                 device_map={"": 0})
+        if gc:
+            m.gradient_checkpointing_enable()
+        m.train()
+        opt = torch.optim.AdamW([p for p in m.parameters() if p.requires_grad], lr=1e-4)
+        losses = []
+        for _ in range(3):
+            opt.zero_grad()
+            o = m(input_ids=ids, labels=ids)
+            o.loss.backward()
+            gn = float(torch.nn.utils.clip_grad_norm_(m.parameters(), 1.0))
+            opt.step()
+            losses.append({"loss": round(float(o.loss), 4), "grad_norm": round(gn, 4)})
+        gc_probe["checkpointing" if gc else "plain"] = losses
+        del m
+        torch.cuda.empty_cache()
+    report["gradient_checkpointing_probe"] = gc_probe
+
     report["verdict"] = (
         "data_or_template" if report["base_loss_on_text"] > 4.0
         else "optimisation" if any(v[-1] > v[0] * 1.5 for v in slopes.values())
