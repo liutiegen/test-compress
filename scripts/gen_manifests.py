@@ -30,10 +30,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from common.config import (ACR_NAMESPACE, ACR_REGISTRY, ACR_REPO,  # noqa: E402
+from common.config import (ACR_NAMESPACE, ACR_REGISTRY, ACR_REGISTRY_VPC, ACR_REPO,  # noqa: E402
                           CALIB_MAX_SEQ_LEN, CPU_INSTANCE_TYPE,
                           EXPERIMENT_IDS, EXPERIMENTS, GPU_COUNT,
-                          GPU_INSTANCE_TYPE, IMAGE, K8S_NAMESPACE,
+                          GPU_INSTANCE_TYPE, IMAGE, IMAGE_VPC, K8S_NAMESPACE,
                           OSS_BUCKET, OSS_REGION, STAGE1_DIR, STAGE2_DIR,
                           STAGE3_DIR)
 
@@ -250,7 +250,10 @@ def stage_volumes(stage: str) -> str:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out-dir", default=str(ROOT / "src/k8s/gen"))
-    ap.add_argument("--image", default=IMAGE)
+    # In-cluster pulls must use the VPC endpoint: the ACR instance already has a
+    # VPC endpoint linked to this cluster's VPC, and the public domain pulls the
+    # same 10 GB over the internet (measured: ~8 min per fresh node).
+    ap.add_argument("--image", default=IMAGE_VPC)
     ap.add_argument("--tag", default="v1")
     ap.add_argument("--limit", type=int, default=0,
                     help="lm-eval --limit; 0 means full splits")
