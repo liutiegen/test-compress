@@ -106,6 +106,32 @@ PY
 COPY src/ /workspace/src/
 WORKDIR /workspace
 
+# Inter-module imports must resolve the way the entrypoint runs them. A missing
+# package __init__.py makes `from evaluate.evaluate import ...` fail at runtime
+# in the cluster, after a GPU node has started -- so assert every import here.
+RUN cd /workspace/src && python3 - <<'PY'
+import importlib, pathlib, sys
+sys.path.insert(0, "/workspace/src")
+mods = sorted(
+    ".".join(p.relative_to("/workspace/src").with_suffix("").parts)
+    for p in pathlib.Path("/workspace/src").rglob("*.py")
+    if p.name != "entrypoint.py"
+)
+bad = []
+for m in mods:
+    try:
+        importlib.import_module(m)
+        print("import ok:", m)
+    except ModuleNotFoundError as exc:
+        # only a missing *sibling* module is a packaging bug; a missing
+        # third-party dependency would have failed the earlier assertion
+        if "No module named" in str(exc) and "workspace" not in str(exc):
+            raise
+        bad.append(f"{m}: {exc}")
+if bad:
+    raise SystemExit("module import failed: " + "; ".join(bad))
+PY
+
 # Mount points exist before the CSI driver mounts over them; a missing parent
 # directory makes the OSS fuse mount fail with an unhelpful error.
 RUN mkdir -p /data /output /bench_cache /tmp/hf /tmp/model /tmp/sft_out
